@@ -11,7 +11,7 @@ import SwiftUI
 struct Curso_ios_api_RickAndMortyApp: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            vistaRickAndMorty()
         }
     }
 }
