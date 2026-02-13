@@ -8,16 +8,36 @@
 import SwiftUI
 
 struct vistaDetallePersonaje: View {
-    let personaje: Personaje
+
     @Binding var path: NavigationPath
 
-    @State private var detalle: PersonajeDetalle?
-    @State private var episodios: [Episodio] = []
-    @State private var personajesRealcionados: [Personaje] = []
-
-    @State private var isLoading = true
-
-    private let apiService = ApiService()
+    // tenemos que hacert un truquito
+    @State private var viewModel : DetallePersonajeViewModel
+    // es montar un init
+    // ya que no se pueden inicializar y como hay quie pasar un personaje haque que hacerlos dentro del init
+    init(personaje: Personaje, path: Binding<NavigationPath>) {
+        // aqui no nos ha llegado el personaje
+        // para acceder al path hay que jacer lo siguiente
+        self._path = path // por debajo swift crea unas propiedades qeu se haceden de esta froma
+        self._viewModel = State(initialValue: DetallePersonajeViewModel(personaje: personaje)) // aqui ya tenemos el personaje
+    }
+    
+    
+    
+//    let personaje: Personaje
+//    
+//    // el control del estado y llamadas a la api se pasan al viewModels a igual que otras funciones asociadas
+//    @State private var detalle: PersonajeDetalle?
+//    @State private var episodios: [Episodio] = []
+//    @State private var personajesRealcionados: [Personaje] = []
+//
+//    @State private var isLoading = true
+//    // --------
+//    
+//    
+//    // private let apiService = ApiService() <--- llamamso al constructor
+//    private let apiService = ApiService.instancia // llamamos a la instancia
+//    // --------
 
     var body: some View {
 
@@ -26,7 +46,7 @@ struct vistaDetallePersonaje: View {
             // nombre e imagen del personaje
 
             VStack(alignment: .leading, spacing: 20) {
-                AsyncImage(url: URL(string: personaje.image)) {
+                AsyncImage(url: URL(string: viewModel.personaje.image)) {
                     image in
                     image.resizable().scaledToFit()
                 } placeholder: {
@@ -36,7 +56,7 @@ struct vistaDetallePersonaje: View {
                 .frame(height: 300)
                 .overlay(alignment: .bottom) {
 
-                    Text(personaje.name)
+                    Text(viewModel.personaje.name)
                         .font(.largeTitle.bold())
                         .foregroundColor(.black)
                         .shadow(radius: 5)
@@ -55,10 +75,10 @@ struct vistaDetallePersonaje: View {
                 }
                 .cornerRadius(20)
 
-                if isLoading {
+                if viewModel.isLoading {
                     ProgressView("Descargando Datos...")
                         .frame(maxWidth: .infinity)
-                } else if let detalle = detalle {
+                } else if let detalle = viewModel.detalle {
                     VStack(alignment: .leading, spacing: 10) {
 
                         Text("Expediente #\(detalle.id)")
@@ -94,10 +114,10 @@ struct vistaDetallePersonaje: View {
                     .padding(.horizontal)
 
                     // lista de Personajes asociados
-                    if !personajesRealcionados.isEmpty {
+                    if !viewModel.personajesRealcionados.isEmpty {
                         VStack(alignment: .leading) {
                             Text(
-                                "Personajes rtelacioandos: \(personajesRealcionados.count)"
+                                "Personajes rtelacioandos: \(viewModel.personajesRealcionados.count)"
                             )
                             .font(.title2.bold())
                             .padding(.horizontal)
@@ -106,7 +126,7 @@ struct vistaDetallePersonaje: View {
                             ScrollView(.horizontal, showsIndicators: false) {
 
                                 HStack(spacing: 16) {
-                                    ForEach(personajesRealcionados) {
+                                    ForEach(viewModel.personajesRealcionados) {
                                         personaje in
 
                                         NavigationLink(value: personaje) {
@@ -150,14 +170,14 @@ struct vistaDetallePersonaje: View {
                     // listado de episodios
                     VStack(alignment: .leading) {
                         Text(
-                            "Aparece en los siguientes \(episodios.count) episodios"
+                            "Aparece en los siguientes \(viewModel.episodios.count) episodios"
                         )
                         .font(.title2.bold())
                         .padding(.horizontal)
 
                         // no se puede usar un scrollView ya que tenemos un en uso y da probelmas
 
-                        ForEach(episodios) { episodio in
+                        ForEach(viewModel.episodios) { episodio in
                             VStack(alignment: .leading) {
                                 Text(
                                     "Temporada y episodio: \(episodio.episode)"
@@ -202,84 +222,84 @@ struct vistaDetallePersonaje: View {
         }
 
         .task {
-            await cargarDatosCompletos()
+            await viewModel.cargarDatosCompletos()
         }
 
     }
-
-    func cargarDatosCompletos() async {
-        do {
-
-            let datosDetalle = try await apiService.obterDetallePersonaje(
-                id: personaje.id
-            )
-            self.detalle = datosDetalle
-            isLoading = false
-
-            if !datosDetalle.episode.isEmpty {
-                self.episodios = try await apiService.obtenerEpisodios(
-                    urls: datosDetalle.episode
-                )
-                print("Episofios cargados: \(episodios.count)")
-            }
-
-            // para saber los personajes realcionados y sin duplicarlos
-            if !episodios.isEmpty {
-                try await cargarPersonajesRelacionados()
-            }
-
-        } catch {
-            print("Error cargando detalles del personaje: \(error)")
-        }
-    }
-
-    func cargarPersonajesRelacionados() async throws {
-
-        // al ser un set los datos duplicados los omite
-        // teniendo solo datos únicos
-        var urlsPersonajes: Set<String> = Set()
-        for episodio in episodios {
-            for personajeUrl in episodio.characters {
-                urlsPersonajes.insert(personajeUrl)
-            }
-        }
-
-        // nota .- se puede hacer en una sola línea
-        // como curiosidad .- fltMap hace lo siguiente
-        // es programación funcional
-        //
-        // let urlsPersonajes = Set(episodios.flatMap {$0.characters})
-        // pasamos de un array de arrays a un solo array
-        // flatMap .-
-        // [ ["1", "2" ], ["2", "3"], ["3", "4"]] --> [ "1", "2" , "2", "3", "3", "4"]
-        // $0. .-
-        // elimina duplicados
-        // [ "1", "2" ,"3", "4"]
-
-        // convertimso la URL de personajes a solo el numero del personaje
-        let ids: [Int] = urlsPersonajes.compactMap { urlString in
-            guard let idString = urlString.split(separator: "/").last
-            else {
-                return nil
-            }
-            return Int(idString)
-        }.filter { id in
-            // quitamos al personaje actual (seft.personaje) de la lista
-            return id != personaje.id
-        }
-
-        // limintamos el numero a mostrar de personajes a 10
-        // Ademas usamos shuffled() para que nos retoirna una lista aleatoria
-        // y de la lista aleatorios nos de los 10 primeros
-        let idsLimitados = Array(ids.shuffled().prefix(10))
-
-        self.personajesRealcionados =
-            try await apiService.obtenerPersonajesPorIds(ids: idsLimitados)
-
-        print(
-            "Cargados \(self.personajesRealcionados.count) personajes relacionados"
-        )
-    }
+//
+//    func cargarDatosCompletos() async {
+//        do {
+//
+//            let datosDetalle = try await apiService.obterDetallePersonaje(
+//                id: personaje.id
+//            )
+//            self.detalle = datosDetalle
+//            isLoading = false
+//
+//            if !datosDetalle.episode.isEmpty {
+//                self.episodios = try await apiService.obtenerEpisodios(
+//                    urls: datosDetalle.episode
+//                )
+//                print("Episofios cargados: \(episodios.count)")
+//            }
+//
+//            // para saber los personajes realcionados y sin duplicarlos
+//            if !episodios.isEmpty {
+//                try await cargarPersonajesRelacionados()
+//            }
+//
+//        } catch {
+//            print("Error cargando detalles del personaje: \(error)")
+//        }
+//    }
+//
+//    func cargarPersonajesRelacionados() async throws {
+//
+//        // al ser un set los datos duplicados los omite
+//        // teniendo solo datos únicos
+//        var urlsPersonajes: Set<String> = Set()
+//        for episodio in episodios {
+//            for personajeUrl in episodio.characters {
+//                urlsPersonajes.insert(personajeUrl)
+//            }
+//        }
+//
+//        // nota .- se puede hacer en una sola línea
+//        // como curiosidad .- fltMap hace lo siguiente
+//        // es programación funcional
+//        //
+//        // let urlsPersonajes = Set(episodios.flatMap {$0.characters})
+//        // pasamos de un array de arrays a un solo array
+//        // flatMap .-
+//        // [ ["1", "2" ], ["2", "3"], ["3", "4"]] --> [ "1", "2" , "2", "3", "3", "4"]
+//        // $0. .-
+//        // elimina duplicados
+//        // [ "1", "2" ,"3", "4"]
+//
+//        // convertimso la URL de personajes a solo el numero del personaje
+//        let ids: [Int] = urlsPersonajes.compactMap { urlString in
+//            guard let idString = urlString.split(separator: "/").last
+//            else {
+//                return nil
+//            }
+//            return Int(idString)
+//        }.filter { id in
+//            // quitamos al personaje actual (seft.personaje) de la lista
+//            return id != personaje.id
+//        }
+//
+//        // limintamos el numero a mostrar de personajes a 10
+//        // Ademas usamos shuffled() para que nos retoirna una lista aleatoria
+//        // y de la lista aleatorios nos de los 10 primeros
+//        let idsLimitados = Array(ids.shuffled().prefix(10))
+//
+//        self.personajesRealcionados =
+//            try await apiService.obtenerPersonajesPorIds(ids: idsLimitados)
+//
+//        print(
+//            "Cargados \(self.personajesRealcionados.count) personajes relacionados"
+//        )
+//    }
 
 }
 

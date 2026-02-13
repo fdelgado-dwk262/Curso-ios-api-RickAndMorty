@@ -35,6 +35,17 @@ enum NetworkError: Error {
 // Clase API services
 class ApiService {
 
+    // 13 mfeb 2026
+    // convertimo la clase en singleton
+    // y modificamos el resto del código para hacer la llamada a la instancia
+    // una única instancia y los accesos son compartidos
+    static let instancia = ApiService()
+    
+    // ponemos como privado como privada
+    private init() {}
+    
+    // --------------
+    
     // creamos una función para obtener personajes
     func obtenerPersonajes() async throws -> [Personaje] {
 

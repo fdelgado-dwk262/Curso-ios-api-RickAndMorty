@@ -9,12 +9,20 @@ import SwiftUI
 
 struct vistaRickAndMorty: View {
 
-    // variables de estado
-    @State private var personajes: [Personaje] = []
-    @State private var isLoading: Bool = false
-    @State private var errorMensage: String? = nil
-
-    private let apiService = ApiService()
+    
+    @State private var viewModel = RickAndMortyViewModel()
+    
+    // se pasa a class RickAndMortyModelViewModel
+//    // variables de estado
+//    // el control del estado y llamadas a la api se pasan al viewModels a igual que otras funciones asociadas 
+//    @State private var personajes: [Personaje] = []
+//    @State private var isLoading: Bool = false
+//    @State private var errorMensage: String? = nil
+//
+//    // private let apiService = ApiService() <--- llamamso al constructor
+//    private let apiService = ApiService.instancia // llamamos a la instancia
+//    ------------------
+//
     
     // creanmos un navigations path()
     // lo resetea y vuelve a la vista padre
@@ -23,16 +31,18 @@ struct vistaRickAndMorty: View {
 
     var body: some View {
 
+        let _ = Self._printChanges()
+        
         // navegación programática (A)
         NavigationStack(path: $path) {
 
             VStack {
-                if isLoading {
+                if viewModel.isLoading {
                     ProgressView("Cargando...")
                         .controlSize(.extraLarge)
 
                     // si errormensage no es nil, ejecuta los iguiente
-                } else if let errorMensage {
+                } else if let errorMensage = viewModel.errorMensage {
                     ContentUnavailableView(
                         "Error",
                         systemImage: "exclamationmark.triangle",
@@ -41,11 +51,11 @@ struct vistaRickAndMorty: View {
 
                     Button("Reintentar") {
                         Task {
-                            await cargarDatos()
+                            await viewModel.cargarDatos()
                         }
                     }
                 } else {
-                    List(personajes) { personaje in
+                    List(viewModel.personajes) { personaje in
                         
                         // con el path de tal fomra que tendremos una navegación completa
                         // el dato debe de ser "haseable"
@@ -95,28 +105,30 @@ struct vistaRickAndMorty: View {
             })
             
             .task {
-                await cargarDatos()
+                await viewModel.cargarDatos()
             }
         }
 
     }
 
-    // carga de deatos async
-    func cargarDatos() async {
-        isLoading = true
-        errorMensage = nil
-
-        do {
-            personajes = try await apiService.obtenerPersonajes()
-        } catch {
-            errorMensage =
-                "No se cargaron los datos de los personajes. Inténtalo nuevamente más tarde."
-        }
-        isLoading = false
-
-    }
+    // la pasamos a ViewModels
+//    // carga de deatos async
+//    func cargarDatos() async {
+//        isLoading = true
+//        errorMensage = nil
+//
+//        do {
+//            personajes = try await apiService.obtenerPersonajes()
+//        } catch {
+//            errorMensage =
+//                "No se cargaron los datos de los personajes. Inténtalo nuevamente más tarde."
+//        }
+//        isLoading = false
+//
+//    }
 }
 
 #Preview {
     vistaRickAndMorty()
+    
 }
